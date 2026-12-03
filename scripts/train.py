@@ -21,7 +21,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
-from asekkil.data import load_folder, load_glyph_map, split  # noqa: E402
+from asekkil.data import LATIN_CLASSES, TIFINAGH_CLASSES, load_csv, load_folder, load_glyph_map, split  # noqa: E402
 from asekkil.models import REGISTRY, margin_loss  # noqa: E402
 
 torch.set_num_threads(max(1, os.cpu_count() or 1))
@@ -41,7 +41,7 @@ def augment(x: torch.Tensor) -> torch.Tensor:
     return F.grid_sample(x, grid, align_corners=False, padding_mode="zeros")
 
 
-def evaluate(model, X, y, bs=512):
+def evaluate(model, X, y, bs=128):
     model.eval()
     preds = []
     with torch.no_grad():
@@ -55,6 +55,8 @@ def train_one(key, n_classes, Xtr, ytr, Xva, yva, epochs, seed, bs=64):
     torch.manual_seed(seed)
     np.random.seed(seed)
     model = REGISTRY[key][1](n_classes)
+    if key == "capsnet":
+        bs = 128  # routing is the bottleneck; bigger batches are much faster per epoch on CPU
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
     is_caps = key == "capsnet"
     best, best_state, t0 = -1.0, None, time.time()
@@ -108,7 +110,9 @@ def png_b64(arr):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", required=True, help="folder with one sub-folder per class")
+    ap.add_argument("--data", help="folder with one sub-folder per class")
+    ap.add_argument("--csv", help="Berber-MNIST CSV file (label, 784 pixels)")
+    ap.add_argument("--override", default="", help="per-model seeds/epochs, e.g. 'capsnet:3:8'")
     ap.add_argument("--script", default="tifinagh", help="name used for output files, e.g. tifinagh / latin")
     ap.add_argument("--label", default=None, help="tab label on the page, e.g. 'Tifinagh'")
     ap.add_argument("--labels", default=None, help="optional JSON: class folder name -> display character")
@@ -118,27 +122,42 @@ def main():
     ap.add_argument("--out", default="web")
     args = ap.parse_args()
 
-    ds = load_folder(args.data)
+    if args.csv:
+        ds = load_csv(args.csv, LATIN_CLASSES if args.script == "latin" else TIFINAGH_CLASSES)
+    elif args.data:
+        ds = load_folder(args.data)
+    else:
+        raise SystemExit("give --data or --csv")
+    over = {o.split(":")[0]: (int(o.split(":")[1]), int(o.split(":")[2])) for o in args.override.split(",") if o}
     glyphs = load_glyph_map(args.labels)
     tr, va, te = split(ds)
     T = lambda a: torch.from_numpy(a)
     Xtr, ytr, Xva, yva, Xte, yte = T(ds.X[tr]), T(ds.y[tr]), T(ds.X[va]), T(ds.y[va]), T(ds.X[te]), T(ds.y[te])
     n = len(ds.classes)
-    print(f"{len(ds.y)} images, {n} classes, {ds.skipped} skipped | train {len(tr)} val {len(va)} test {len(te)}")
+    print(f"{len(ds.y)} images, {n} classes, {ds.skipped} skipped, {ds.duplicates} duplicates removed | train {len(tr)} val {len(va)} test {len(te)}")
 
     model_dir = os.path.join(args.out, "models", args.script)
     os.makedirs(model_dir, exist_ok=True)
-    results = {"script": args.script, "n_images": int(len(ds.y)), "n_skipped": ds.skipped,
+    results = {"script": args.script, "n_images": int(len(ds.y)), "n_skipped": ds.skipped, "n_duplicates": ds.duplicates,
                "split": {"train": len(tr), "val": len(va), "test": len(te)}, "seeds": args.seeds,
                "epochs": args.epochs,
-               "classes": [{"id": c, "glyph": glyphs.get(c, c)} for c in ds.classes], "models": []}
+               "classes": [{"id": c, "glyph": glyphs.get(c, c)} for c in ds.classes], "models": [],
+               "lookalikes": []}
 
-    for key in args.models.split(","):
+    prev_path = os.path.join(args.out, "data", f"results_{args.script}.json")
+    keys = args.models.split(",")
+    if os.path.exists(prev_path):  # keep earlier results for models not retrained in this run
+        prev = json.load(open(prev_path, encoding="utf-8"))
+        if prev.get("split") == results["split"]:
+            results["models"] = [m for m in prev["models"] if m["key"] not in keys]
+
+    for key in keys:
         name = REGISTRY[key][0]
         runs, best = [], None
-        for s in range(args.seeds):
+        n_seeds, n_epochs = over.get(key, (args.seeds, args.epochs))
+        for s in range(n_seeds):
             try:
-                model, secs, _ = train_one(key, n, Xtr, ytr, Xva, yva, args.epochs, seed=s)
+                model, secs, _ = train_one(key, n, Xtr, ytr, Xva, yva, n_epochs, seed=s)
             except RuntimeError as e:
                 print("  FAILED:", e)
                 runs.append({"seed": s, "failed": str(e)})
@@ -148,7 +167,7 @@ def main():
             if best is None or acc > best[0]:
                 best = (acc, model, preds)
         ok = [r for r in runs if "test_acc" in r]
-        entry = {"key": key, "name": name, "runs": runs}
+        entry = {"key": key, "name": name, "runs": runs, "seeds": n_seeds, "epochs": n_epochs}
         if ok:
             accs = np.array([r["test_acc"] for r in ok])
             onnx_path = os.path.join(model_dir, f"{key}.onnx")
@@ -166,7 +185,10 @@ def main():
                 "confusion": cm.tolist(),
             })
         results["models"].append(entry)
-        print(f"{name}: {entry.get('acc_mean', 'failed')}")
+        order = list(REGISTRY)
+        results["models"].sort(key=lambda m: order.index(m["key"]))
+        print(f"{name}: {entry.get('acc_mean', 'failed')}", flush=True)
+        save(results, args)  # partial results survive an interruption
 
     # Look-alike pairs: most confused class pairs, pooled over all working models.
     pooled = sum(np.array(m["confusion"]) for m in results["models"] if "confusion" in m)
@@ -188,6 +210,10 @@ def main():
         looks.append({"a": i, "b": j, "errors": cnt, "examples_a": ex(i), "examples_b": ex(j)})
     results["lookalikes"] = looks
 
+    save(results, args)
+
+
+def save(results, args):
     os.makedirs(os.path.join(args.out, "data"), exist_ok=True)
     with open(os.path.join(args.out, "data", f"results_{args.script}.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False)

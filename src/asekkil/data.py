@@ -49,6 +49,7 @@ class Dataset:
     y: np.ndarray          # (N,) int64
     classes: list[str]     # class folder names, index = label
     skipped: int
+    duplicates: int = 0
 
 
 def load_folder(root: str) -> Dataset:
@@ -74,6 +75,34 @@ def load_folder(root: str) -> Dataset:
             X.append(g[None])
             y.append(idx)
     return Dataset(np.stack(X), np.asarray(y, np.int64), classes, skipped)
+
+
+# Class order of the Berber-MNIST CSVs, from the dataset's own csv2png.ipynb.
+TIFINAGH_CLASSES = ["ⴰ", "ⴱ", "ⵛ", "ⴷ", "ⴹ", "ⵄ", "ⴼ", "ⴳ", "ⵖ", "ⴳⵯ", "ⵀ", "ⵃ", "ⵊ", "ⴽ", "ⴽⵯ", "ⵍ", "ⵎ", "ⵏ",
+                    "ⵇ", "ⵔ", "ⵕ", "ⵙ", "ⵚ", "ⵜ", "ⵟ", "ⵡ", "ⵅ", "ⵢ", "ⵣ", "ⵥ", "ⴻ", "ⵉ", "ⵓ"]
+LATIN_CLASSES = ["A", "Ԑ", "B", "C", "Č", "D", "Ḍ", "E", "F", "G", "Ǧ", "H", "Ḥ", "I", "J", "K", "L", "M", "N", "Q",
+                 "Γ", "R", "Ṛ", "S", "Ṣ", "T", "Ṭ", "TT", "U", "W", "X", "Y", "Z", "Ẓ"]
+
+
+def load_csv(path: str, classes: list[str]) -> Dataset:
+    """Berber-MNIST CSV: one row per image, label first, then 784 pixel values (0-255)."""
+    raw = np.loadtxt(path, delimiter=",", dtype=np.int32)
+    # Drop exact duplicate images so the same picture can't land in both train and test.
+    _, keep = np.unique(raw[:, 1:], axis=0, return_index=True)
+    dupes = len(raw) - len(keep)
+    raw = raw[np.sort(keep)]
+    labels, pix = raw[:, 0], raw[:, 1:].reshape(-1, 28, 28).astype(np.float32) / 255.0
+    used = sorted(set(labels.tolist()))
+    remap = {old: new for new, old in enumerate(used)}
+    X, y, skipped = [], [], 0
+    for lab, img in zip(labels, pix):
+        g = normalise_glyph(img)
+        if g is None:
+            skipped += 1
+            continue
+        X.append(g[None])
+        y.append(remap[int(lab)])
+    return Dataset(np.stack(X), np.asarray(y, np.int64), [classes[i] for i in used], skipped, dupes)
 
 
 def split(ds: Dataset, val: float = 0.15, test: float = 0.15, seed: int = 0):

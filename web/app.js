@@ -130,12 +130,12 @@ function renderChart() {
     svg.append(hit, mk("circle", { class: "dot", cx, cy, r: 6 }), mk("text", { class: "lbl", y: labelY.get(d), ...(ms.some((o) => o !== d && X(o.params) > cx && X(o.params) - cx < 110) ? { x: cx - 12, "text-anchor": "end" } : { x: cx + 12 }) }, d.name));
   }
   const failed = R.models.filter((d) => d.acc_mean == null).map((d) => d.name);
-  $("costNote").textContent = `Mean test accuracy over ${R.seeds} training seeds (bars: ±1 standard deviation), on one fixed held-out test set of ${R.split.test} images.` + (failed.length ? ` Did not train: ${failed.join(", ")}.` : "");
+  $("costNote").textContent = `Mean test accuracy across training seeds (bars: ±1 standard deviation), all scored on the same held-out test set of ${R.split.test.toLocaleString()} images. Seeds and epochs per model are in the table.` + (failed.length ? ` Did not train: ${failed.join(", ")}.` : "");
   const t = $("table"); t.replaceChildren();
-  const hr = el("tr"); ["Model", "Test accuracy", "± SD", "Parameters", "Size", "CPU ms/char", "Train s/run"].forEach((h) => hr.append(el("th", null, h))); t.append(hr);
+  const hr = el("tr"); ["Model", "Test accuracy", "± SD", "Seeds × epochs", "Parameters", "Size", "CPU ms/char", "Train s/run"].forEach((h) => hr.append(el("th", null, h))); t.append(hr);
   for (const d of R.models) {
     const tr = el("tr"), ok = d.acc_mean != null;
-    [d.name, ok ? pct(d.acc_mean) : "failed", ok ? pct(d.acc_std) : "", ok ? d.params.toLocaleString() : "", ok ? fmtSize(d.onnx_kb) : "", ok ? d.cpu_ms : "", ok ? d.train_seconds_mean.toFixed(0) : ""].forEach((v) => tr.append(el("td", null, v)));
+    [d.name, ok ? pct(d.acc_mean) : "failed", ok ? pct(d.acc_std) : "", `${d.seeds ?? R.seeds} × ${d.epochs ?? R.epochs}`, ok ? d.params.toLocaleString() : "", ok ? fmtSize(d.onnx_kb) : "", ok ? d.cpu_ms : "", ok ? d.train_seconds_mean.toFixed(0) : ""].forEach((v) => tr.append(el("td", null, v)));
     t.append(tr);
   }
 }
@@ -162,7 +162,7 @@ async function load(script) {
   R = await (await fetch(`data/results_${script}.json`)).json();
   sessions = [];
   renderChart(); renderPairs(); renderPreds(null);
-  $("method").textContent = `${R.n_images.toLocaleString()} images (${R.n_skipped} near-blank removed); stratified split ${R.split.train}/${R.split.val}/${R.split.test} train/validation/test; ${R.epochs} epochs; best-validation checkpoint per run.`;
+  $("method").textContent = `${R.n_images.toLocaleString()} images (${R.n_duplicates ?? 0} exact duplicates and ${R.n_skipped} near-blank images removed); stratified split ${R.split.train}/${R.split.val}/${R.split.test} train/validation/test; best-validation checkpoint per run. Class order from the dataset's csv2png notebook.`;
   for (const m of R.models.filter((d) => d.onnx)) {
     sessions.push({ model: m, session: await ort.InferenceSession.create(m.onnx, { executionProviders: ["wasm"] }) });
   }

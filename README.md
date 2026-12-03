@@ -17,6 +17,32 @@ The question: **how much accuracy do you give up as the model gets smaller and f
    count, with model size and CPU latency per character.
 3. **Look-alike letters.** The class pairs the models confuse most, with real test examples.
 
+## Results: Tifinagh (Berber-MNIST)
+
+25,654 images (86 exact duplicates removed), 33 classes, stratified 70/15/15 split.
+All models are scored on the same held-out test set of 3,849 images.
+
+| Model | Test accuracy (mean ± SD) | Seeds × epochs | Parameters | ONNX size | CPU per character |
+|---|---|---|---|---|---|
+| MLP | 93.72% ± 0.43 | 5 × 15 | 110,881 | 434 KB | 0.009 ms |
+| LeNet-5 | 97.42% ± 0.31 | 5 × 15 | 63,661 | 251 KB | 0.05 ms |
+| VGG-like CNN | 98.59% ± 0.18 | 5 × 15 | 876,545 | 3.3 MB | 0.60 ms |
+| ResNet (small) | 98.62% ± 0.17 | 5 × 15 | 482,145 | 1.8 MB | 0.41 ms |
+| Capsule Network | 97.90% ± 0.05 | 3 × 8 | 3,101,952 | 11.8 MB | 3.3 ms |
+
+CPU time is single-thread ONNX Runtime on the training machine. The Capsule Network had a shorter
+training budget than the others, so its row is not a like-for-like comparison.
+
+Most confused pairs (test errors pooled over all models): ⵣ/ⵥ (82), ⴰ/ⵔ (37), ⴻ/ⵓ (21), ⴹ/ⵟ (17).
+In standard Tifinagh, ⴰ and ⵔ differ mainly by size, which an isolated-character classifier
+cannot see once each image is scaled to fill the frame.
+
+**Data notes**
+- Class order comes from the dataset's own `csv2png.ipynb`.
+- In the Latin version, the letters with diacritics (Č, Ḍ, Ṣ, Ṭ, Ẓ…) are the same base handwriting
+  as C, D, S, T, Z with a mark added. A random split therefore puts near-copies in both training and
+  test, and any Latin results need a grouped split. Latin training is not done yet.
+
 ## What changed from the thesis code
 
 | | Thesis notebooks | This repo |
@@ -33,17 +59,19 @@ The question: **how much accuracy do you give up as the model gets smaller and f
 ```bash
 pip install -r requirements.txt
 
-# Train every model over 5 seeds and write the web assets
-python scripts/train.py --data "path/to/MNIST-BERBER/Tifinagh-version/imgT" --script tifinagh --label Tifinagh --labels labels_tifinagh.json --seeds 5 --epochs 15
-python scripts/train.py --data "path/to/MNIST-BERBER/Latin-version/imgL" --script latin --label "Latin Amazigh" --seeds 5 --epochs 15
+# Train every model over 5 seeds straight from the Berber-MNIST CSV (as used for the results above)
+python scripts/train.py --csv "path/to/Tifinagh-version.csv" --script tifinagh --label Tifinagh --seeds 5 --epochs 15 --models mlp,lenet5,vgg_small,resnet_small
+python scripts/train.py --csv "path/to/Tifinagh-version.csv" --script tifinagh --label Tifinagh --models capsnet --seeds 3 --epochs 8
+
+# Or from a folder of class sub-folders
+python scripts/train.py --data "path/to/imgT" --script tifinagh --label Tifinagh
 
 # View the page locally
 cd web && python -m http.server 8000
 # open http://localhost:8000
 ```
 
-`labels_tifinagh.json` (optional) maps each class folder name to the character shown on the page,
-for example `{"ya": "ⴰ"}`. Without it, the page shows folder names.
+With `--data`, an optional `--labels` JSON maps each class folder name to the character shown on the page.
 
 `scripts/make_fake_data.py` generates a synthetic dataset **for pipeline testing only**. Never report numbers from it.
 
@@ -59,4 +87,6 @@ ROADMAP.md              what comes next
 
 ## Data
 
-Trained on Berber-MNIST. Check the dataset's licence before redistributing images or trained weights.
+Trained on Berber-MNIST (Amazigh Language and Culture Research Centre, Bejaia, Algeria; derived from EMNIST).
+The dataset is not included here. Its licence is not stated in the copy used, so check before redistributing
+images or trained weights.

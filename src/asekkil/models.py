@@ -88,7 +88,7 @@ class CapsNet(nn.Module):
         u = self.prim(F.relu(self.conv(x)))                       # (b, maps*8, 6, 6)
         u = u.view(b, -1, 8, 6, 6).permute(0, 1, 3, 4, 2).reshape(b, self.n_prim, 8)
         u = squash(u)
-        u_hat = (self.W @ u[:, :, None, :, None]).squeeze(-1)    # (b, n_prim, n, 16)
+        u_hat = torch.einsum("pnij,bpj->bpni", self.W[0], u)      # (b, n_prim, n, 16), no W broadcast copy
         logits = torch.zeros(b, self.n_prim, self.n, device=x.device)
         for i in range(self.routing):
             c = logits.softmax(dim=2)

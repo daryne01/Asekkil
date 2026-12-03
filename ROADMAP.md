@@ -4,8 +4,9 @@
 - [x] Multi-seed training pipeline with a fixed held-out test set
 - [x] ONNX export, all models running in the browser
 - [x] Draw pad, accuracy-against-size chart, look-alike letters
-- [ ] Train on real Berber-MNIST (Tifinagh + Latin Amazigh)
-- [ ] Class-folder → Tifinagh character mapping (`labels_tifinagh.json`)
+- [x] Train on Berber-MNIST Tifinagh (25,654 images after de-duplication)
+- [ ] Latin Amazigh: grouped split so diacritic variants of the same handwriting stay on one side; ~248k images, needs more compute
+- [ ] Capsule Network at the same 5 × 15 budget as the other models
 - [ ] Saliency view: what each model looks at for a confused pair
 - [ ] Short written commentary between sections (the "paper" part)
 - [ ] Publish: GitHub Pages or Hugging Face Space; models on the Hugging Face Hub
