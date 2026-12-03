@@ -3,7 +3,8 @@
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+ort.env.wasm.wasmPaths = window.ORT_WASM_PATH || "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+ort.env.wasm.numThreads = 1; // tiny models; avoids needing cross-origin isolation
 
 let R = null;        // results for the current script
 let sessions = [];   // [{model, session}]
@@ -157,6 +158,14 @@ function renderPairs() {
 }
 
 /* ---------- loading ---------- */
+// Models ship as .onnx, or as base64 inside .json for hosts that don't serve .onnx files.
+async function modelBytes(path) {
+  const res = await fetch(path);
+  if (!path.endsWith(".json")) return new Uint8Array(await res.arrayBuffer());
+  const bin = atob((await res.json()).onnx_base64), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
 async function load(script) {
   document.querySelectorAll("#scriptTabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === script));
   R = await (await fetch(`data/results_${script}.json`)).json();
@@ -164,7 +173,7 @@ async function load(script) {
   renderChart(); renderPairs(); renderPreds(null);
   $("method").textContent = `${R.n_images.toLocaleString()} images (${R.n_duplicates ?? 0} exact duplicates and ${R.n_skipped} near-blank images removed); stratified split ${R.split.train}/${R.split.val}/${R.split.test} train/validation/test; best-validation checkpoint per run. Class order from the dataset's csv2png notebook.`;
   for (const m of R.models.filter((d) => d.onnx)) {
-    sessions.push({ model: m, session: await ort.InferenceSession.create(m.onnx, { executionProviders: ["wasm"] }) });
+    sessions.push({ model: m, session: await ort.InferenceSession.create(await modelBytes(m.onnx), { executionProviders: ["wasm"] }) });
   }
   schedule();
 }
