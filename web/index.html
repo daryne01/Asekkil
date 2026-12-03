@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asekkil — how small can Tifinagh recognition get?</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tifinagh@5/index.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <p class="glyphs" aria-hidden="true">ⴰⵙⴽⴽⵉⵍ</p>
+  <h1>How small can a Tifinagh reader get?</h1>
+  <p class="lede">Five neural networks, from a 60k-parameter LeNet to a capsule network, trained on the same
+    handwritten Amazigh letters. Every model below runs <strong>in your browser</strong> — nothing is sent to a server.</p>
+  <nav class="script-tabs" id="scriptTabs" aria-label="Script"></nav>
+</header>
+
+<main>
+  <section id="draw">
+    <h2>1. Write a letter</h2>
+    <p class="note">Draw one character. All models predict as you write.</p>
+    <div class="draw-grid">
+      <div class="pad-wrap">
+        <canvas id="pad" width="280" height="280" aria-label="Drawing pad"></canvas>
+        <div class="pad-tools">
+          <button id="clear" type="button">Clear</button>
+          <canvas id="seen" width="56" height="56" title="What the models see (28×28)"></canvas>
+          <span class="note">what the models see</span>
+        </div>
+      </div>
+      <div id="preds" class="preds" aria-live="polite"><p class="note">Loading models…</p></div>
+    </div>
+  </section>
+
+  <section id="cost">
+    <h2>2. Accuracy against size</h2>
+    <p class="note" id="costNote"></p>
+    <div class="chart-wrap"><svg id="chart" role="img" aria-label="Test accuracy against model size"></svg>
+      <div id="tip" class="tip" hidden></div></div>
+    <details><summary>Table view</summary><table id="table"></table></details>
+  </section>
+
+  <section id="lookalikes">
+    <h2>3. The letters models confuse</h2>
+    <p class="note">Class pairs with the most test-set errors, pooled across all models.</p>
+    <div id="pairs" class="pairs"></div>
+  </section>
+
+  <section id="about">
+    <h2>About</h2>
+    <p>Built on the MSc Data Science dissertation <em>Enhancing Handwritten Character Recognition for Berber
+      Scripts Using Deep Learning Techniques</em> (UWE Bristol). Original thesis code:
+      <a href="https://github.com/daryne01/OCR-using-Deep-Learning">daryne01/OCR-using-Deep-Learning</a>.</p>
+    <p class="note" id="method"></p>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
