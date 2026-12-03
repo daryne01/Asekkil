@@ -14,6 +14,11 @@
   <p class="lede">Five neural networks, from a 60k-parameter LeNet to a capsule network, trained on the same
     handwritten Amazigh letters. Every model below runs <strong>in your browser</strong> — nothing is sent to a server.</p>
   <nav class="script-tabs" id="scriptTabs" aria-label="Script"></nav>
+  <ol class="howto">
+    <li><b>Write or pick a letter.</b> Draw on the pad, or tap a sample of real handwriting the models never saw in training.</li>
+    <li><b>Compare the models.</b> Each one shows its top three guesses live. A tick means it got a sample right.</li>
+    <li><b>Explore the trade-off.</b> See what accuracy costs in model size, and which letters every model mixes up.</li>
+  </ol>
 </header>
 
 <main>
@@ -28,8 +33,15 @@
           <canvas id="seen" width="56" height="56" title="What the models see (28×28)"></canvas>
           <span class="note">what the models see</span>
         </div>
+        <p class="truth" id="truth" aria-live="polite"></p>
       </div>
       <div id="preds" class="preds" aria-live="polite"><p class="note">Loading models…</p></div>
+    </div>
+    <div class="samples" id="samples" hidden>
+      <h3>Try a sample</h3>
+      <p class="note">Real handwriting from the held-out test set. Start with the pairs the models confuse most.</p>
+      <div class="chips" id="pairChips"></div>
+      <details><summary>All letters</summary><div class="chips" id="allChips"></div></details>
     </div>
   </section>
 

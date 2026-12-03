@@ -9,6 +9,8 @@ ort.env.wasm.numThreads = 1; // tiny models; avoids needing cross-origin isolati
 let R = null;        // results for the current script
 let sessions = [];   // [{model, session}]
 let busy = false, pending = false;
+let truth = null;    // class index when a sample is shown, else null
+let samples = [];
 
 /* ---------- drawing pad ---------- */
 const pad = $("pad"), ctx = pad.getContext("2d", { willReadFrequently: true });
@@ -17,10 +19,10 @@ resetPad();
 ctx.lineCap = ctx.lineJoin = "round"; ctx.lineWidth = 16; ctx.strokeStyle = "#000";
 let drawing = false;
 const pos = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * pad.width / r.width, (e.clientY - r.top) * pad.height / r.height]; };
-pad.addEventListener("pointerdown", (e) => { drawing = true; pad.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + .1, y); ctx.stroke(); schedule(); });
+pad.addEventListener("pointerdown", (e) => { if (truth != null) { resetPad(); setTruth(null); } drawing = true; pad.setPointerCapture(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + .1, y); ctx.stroke(); schedule(); });
 pad.addEventListener("pointermove", (e) => { if (!drawing) return; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); schedule(); });
 ["pointerup", "pointercancel", "pointerleave"].forEach((t) => pad.addEventListener(t, () => { drawing = false; }));
-$("clear").addEventListener("click", () => { resetPad(); $("seen").getContext("2d").clearRect(0, 0, 56, 56); renderPreds(null); });
+$("clear").addEventListener("click", () => { setTruth(null); resetPad(); $("seen").getContext("2d").clearRect(0, 0, 56, 56); renderPreds(null); });
 
 /* Mirror of asekkil.data.normalise_glyph: ink=1, crop to ink, pad square (15% margin), resize to 28x28. */
 function toInput() {
@@ -72,7 +74,13 @@ function renderPreds(out) {
   for (const m of models) {
     const r = out && out.find((o) => o.model.key === m.key);
     const card = el("div", "pred"), h = el("h3", null, m.name);
-    h.append(el("span", null, r ? `${r.ms.toFixed(1)} ms` : `${fmtSize(m.onnx_kb)}`));
+    const meta = el("span", null, r ? `${r.ms.toFixed(1)} ms` : `${fmtSize(m.onnx_kb)}`);
+    if (r && truth != null) {
+      const right = r.probs.indexOf(Math.max(...r.probs)) === truth;
+      const mark = el("span", right ? "ok" : "no", right ? " ✓" : " ✗"); mark.setAttribute("aria-label", right ? "correct" : "wrong");
+      meta.append(mark);
+    }
+    h.append(meta);
     card.append(h);
     const top = r ? r.probs.map((p, i) => [p, i]).sort((a, b) => b[0] - a[0]).slice(0, 3) : [[0, null], [0, null], [0, null]];
     for (const [p, i] of top) {
@@ -85,6 +93,44 @@ function renderPreds(out) {
     box.append(card);
   }
 }
+function setTruth(c) {
+  truth = c; const t = $("truth"); t.replaceChildren();
+  if (c != null) t.append(document.createTextNode("Sample of "), el("b", null, R.classes[c].glyph), document.createTextNode(" — real handwriting, never seen in training"));
+}
+
+/* Draw a held-out sample onto the pad with a left-to-right wipe, predicting as it appears. */
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function showSample(c) {
+  const set = samples.find((s) => s.class === c); if (!set) return;
+  const img = new Image();
+  img.onload = () => {
+    resetPad(); setTruth(null);
+    const m = 30, size = pad.width - 2 * m, t0 = performance.now(), dur = reduceMotion ? 0 : 650;
+    ctx.imageSmoothingEnabled = true;
+    const step = (now) => {
+      const p = dur ? Math.min(1, (now - t0) / dur) : 1;
+      resetPad();
+      ctx.drawImage(img, 0, 0, 28 * p, 28, m, m, size * p, size);
+      if (p >= 1) setTruth(c);  // judge right/wrong only once the whole letter is on the pad
+      schedule();
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  img.src = set.images[Math.floor(Math.random() * set.images.length)];
+}
+
+function renderSamples() {
+  const box = $("samples"), pairs = $("pairChips"), all = $("allChips");
+  pairs.replaceChildren(); all.replaceChildren();
+  if (!samples.length) { box.hidden = true; return; }
+  const chip = (c) => { const b = el("button", "chip", R.classes[c].glyph); b.type = "button";
+    b.setAttribute("aria-label", `Show a handwritten sample of ${R.classes[c].glyph}`); b.addEventListener("click", () => showSample(c)); return b; };
+  for (const p of R.lookalikes.slice(0, 4)) { const g = el("span", "pairgroup"); g.append(chip(p.a), chip(p.b)); pairs.append(g); }
+  R.classes.forEach((_, c) => all.append(chip(c)));
+  box.hidden = false;
+}
+
 const fmtSize = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`);
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 
@@ -170,7 +216,8 @@ async function load(script) {
   document.querySelectorAll("#scriptTabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === script));
   R = await (await fetch(`data/results_${script}.json`)).json();
   sessions = [];
-  renderChart(); renderPairs(); renderPreds(null);
+  try { samples = await (await fetch(`data/samples_${script}.json`)).json(); } catch { samples = []; }
+  setTruth(null); renderChart(); renderPairs(); renderPreds(null); renderSamples();
   $("method").textContent = `${R.n_images.toLocaleString()} images (${R.n_duplicates ?? 0} exact duplicates and ${R.n_skipped} near-blank images removed); stratified split ${R.split.train}/${R.split.val}/${R.split.test} train/validation/test; best-validation checkpoint per run. Class order from the dataset's csv2png notebook.`;
   for (const m of R.models.filter((d) => d.onnx)) {
     sessions.push({ model: m, session: await ort.InferenceSession.create(await modelBytes(m.onnx), { executionProviders: ["wasm"] }) });

@@ -82,3 +82,21 @@ th:first-child, td:first-child { text-align: left; }
 .pair .head span { font: 13px system-ui, sans-serif; color: var(--text-secondary); margin-left: auto; }
 .pair .row { display: flex; gap: 4px; margin-top: 6px; }
 .pair img { width: 44px; height: 44px; border-radius: 4px; image-rendering: pixelated; border: 1px solid var(--rule); }
+
+.howto { list-style: none; counter-reset: step; padding: 0; margin: 0 0 28px; display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; font: 14px/1.5 system-ui, sans-serif; }
+.howto li { counter-increment: step; background: var(--surface-1); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
+.howto li::before { content: counter(step); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--text-primary); color: var(--surface-0); font-size: 12px; font-weight: 700; margin-right: 8px; }
+.howto b { font-weight: 600; }
+@media (max-width: 640px) { .howto { grid-template-columns: 1fr; } }
+.truth { font: 14px system-ui, sans-serif; color: var(--text-secondary); min-height: 1.5em; margin: 8px 0 0; }
+.truth b { font-family: var(--tif); font-size: 20px; color: var(--text-primary); }
+.samples { margin-top: 26px; }
+.samples h3 { font-size: 17px; margin: 0 0 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.chips .pairgroup { display: inline-flex; gap: 2px; padding: 3px; border: 1px dashed var(--rule); border-radius: 10px; }
+.chip { font-family: var(--tif); font-size: 22px; min-width: 44px; height: 44px; padding: 0 10px; }
+.chip:focus-visible, button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.pred h3 .ok { color: #1a7f37; font-weight: 700; }
+.pred h3 .no { color: var(--accent); font-weight: 700; }

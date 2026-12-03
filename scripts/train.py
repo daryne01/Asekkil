@@ -21,6 +21,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.dirname(__file__))
 from asekkil.data import LATIN_CLASSES, TIFINAGH_CLASSES, load_csv, load_folder, load_glyph_map, split  # noqa: E402
 from asekkil.models import REGISTRY, margin_loss  # noqa: E402
 
@@ -211,6 +212,8 @@ def main():
     results["lookalikes"] = looks
 
     save(results, args)
+    from export_samples import export
+    export(ds, te, args.script, args.out)
 
 
 def save(results, args):

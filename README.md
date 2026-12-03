@@ -9,6 +9,28 @@ Scripts Using Deep Learning Techniques**). The original thesis code stays unchan
 
 The question: **how much accuracy do you give up as the model gets smaller and faster, and which letters fail first?**
 
+![Demo: a hand-drawn letter, then held-out samples of the most-confused pairs](docs/demo.gif)
+
+## Quick start (Windows CMD)
+
+```bat
+git clone https://github.com/daryne01/<this-repo>.git
+cd <this-repo>\web
+python -m http.server 8000
+```
+
+Open http://localhost:8000. The trained Tifinagh models are already in `web/models`, so nothing needs installing to try the page.
+On macOS/Linux, use the same commands with `/` instead of `\`.
+
+## How to use the page
+
+1. **Write or pick a letter.** Draw on the pad with a mouse, finger or pen. Or tap **Try a sample** to load
+   real handwriting from the held-out test set. Start with the look-alike pairs.
+2. **Compare the models.** Each card shows that model's top three guesses and how long it took in your browser.
+   For samples, ✓ or ✗ shows whether its top guess was right.
+3. **Explore the trade-off.** Hover the chart points (or open **Table view**) for accuracy, size and speed.
+   Scroll to **The letters models confuse** for the pairs with the most errors and real examples of each.
+
 ## What's in the page
 
 1. **Write a letter.** Draw a Tifinagh (or Latin Amazigh) character and watch five networks predict it live.
@@ -54,7 +76,7 @@ cannot see once each image is scaled to fill the frame.
 | "ViT" model | was EfficientNetB0, not a Vision Transformer | not included yet |
 | End-to-end OCR | stock Tesseract | roadmap: segmentation + these models |
 
-## Run it
+## Retrain the models
 
 ```bash
 pip install -r requirements.txt
@@ -66,9 +88,8 @@ python scripts/train.py --csv "path/to/Tifinagh-version.csv" --script tifinagh -
 # Or from a folder of class sub-folders
 python scripts/train.py --data "path/to/imgT" --script tifinagh --label Tifinagh
 
-# View the page locally
-cd web && python -m http.server 8000
-# open http://localhost:8000
+# Held-out samples for the "Try a sample" buttons (train.py also writes these)
+python scripts/export_samples.py --csv "path/to/Tifinagh-version.csv" --script tifinagh
 ```
 
 With `--data`, an optional `--labels` JSON maps each class folder name to the character shown on the page.
@@ -81,6 +102,8 @@ With `--data`, an optional `--labels` JSON maps each class folder name to the ch
 src/asekkil/data.py     loading, quality filter, glyph normalisation, stratified split
 src/asekkil/models.py   MLP, LeNet-5, VGG-like CNN, small ResNet, CapsNet
 scripts/train.py        multi-seed training, ONNX export, metrics -> web/data/results_<script>.json
+scripts/export_samples.py  held-out test samples -> web/data/samples_<script>.json
+docs/demo.gif           the recording at the top of this README
 web/                    static page (index.html, app.js, style.css) + exported models
 ROADMAP.md              what comes next
 ```
