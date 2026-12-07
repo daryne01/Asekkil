@@ -71,6 +71,21 @@ cannot see once each image is scaled to fill the frame.
   as C, D, S, T, Z with a mark added. A random split therefore puts near-copies in both training and
   test, and any Latin results need a grouped split. Latin training is not done yet.
 
+## How the results are verified
+
+| Check | How | Result (Tifinagh) |
+|---|---|---|
+| Exported models = trained models | `scripts/verify.py` re-scores every ONNX file on the 3,849 test images and compares with the training log | All 5 identical |
+| Browser = Python | The page's **Check the readers** button runs 99 held-out samples through the browser and compares with a Python reference (`web/data/selftest_tifinagh.json`) | 99 / 99 for all 5 models |
+| Labels are the right letters | `docs/class_check_tifinagh.html`: each label next to 8 real samples, for a Tifinagh reader to confirm | All 33 rows match |
+
+```bash
+python scripts/verify.py --csv "path/to/Tifinagh-version.csv" --script tifinagh
+```
+
+The page reports the **mean** over training seeds. The page itself runs the **best** seed of each model,
+so its per-model accuracy on the test set is slightly higher (e.g. VGG-like 98.86% vs 98.59% mean).
+
 ## What changed from the thesis code
 
 | | Thesis notebooks | This repo |
@@ -109,6 +124,7 @@ src/asekkil/data.py     loading, quality filter, glyph normalisation, stratified
 src/asekkil/models.py   MLP, LeNet-5, VGG-like CNN, small ResNet, CapsNet
 scripts/train.py        multi-seed training, ONNX export, metrics -> web/data/results_<script>.json
 scripts/export_samples.py  held-out test samples -> web/data/samples_<script>.json
+scripts/verify.py       re-score exported models, browser reference, class-order sheet
 docs/demo.gif           the recording at the top of this README
 web/                    static page (index.html, app.js, style.css) + exported models
 ROADMAP.md              what comes next

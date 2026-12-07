@@ -271,6 +271,43 @@ function renderPairs() {
   }
 }
 
+/* ---------- self-test: every held-out sample through the page's own drawing path ---------- */
+function loadImage(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
+async function selfTest() {
+  const btn = $("selftest"), note = $("checkNote"), table = $("checkTable");
+  let ref = [];
+  try { ref = await (await fetch(`data/selftest_${R.script}.json`)).json(); } catch { /* reference optional */ }
+  btn.disabled = true; setTruth(null);
+  const models = sessions.map((s) => s.model), tally = models.map(() => ({ right: 0, agree: 0 }));
+  let n = 0, total = samples.reduce((a, s) => a + s.images.length, 0);
+  for (const s of samples) {
+    for (let k = 0; k < s.images.length; k++) {
+      const img = await loadImage(s.images[k]);
+      ictx.fillStyle = "#fff"; ictx.fillRect(0, 0, 280, 280); ictx.imageSmoothingEnabled = true;
+      ictx.drawImage(img, 34, 34, 212, 212);
+      const x = toInput(), t = new ort.Tensor("float32", x, [1, 1, 28, 28]);
+      const r = ref.find((e) => e.class === s.class && e.image === k);
+      for (let j = 0; j < sessions.length; j++) {
+        const sc = Array.from((await sessions[j].session.run({ x: t })).scores.data), top = sc.indexOf(Math.max(...sc));
+        if (top === s.class) tally[j].right++;
+        if (r && r.expected[models[j].key] === top) tally[j].agree++;
+      }
+      n++; if (n % 9 === 0) { btn.textContent = `Checking… ${n} / ${total}`; await new Promise(requestAnimationFrame); }
+    }
+  }
+  renderSlab();
+  table.replaceChildren();
+  const hr = el("tr"); ["Model", "Right here", "Matches Python", "Test-set accuracy"].forEach((h) => hr.append(el("th", null, h))); table.append(hr);
+  models.forEach((m, j) => {
+    const tr = el("tr");
+    [m.name, `${tally[j].right} / ${total}`, ref.length ? `${tally[j].agree} / ${total}` : "no reference", pct(m.acc_mean)].forEach((v) => tr.append(el("td", null, v)));
+    table.append(tr);
+  });
+  table.hidden = false; btn.disabled = false; btn.textContent = "Run again";
+  note.textContent = `${total} samples is a small set, so "Right here" can sit a few points either side of the test-set accuracy (${R.split.test.toLocaleString()} images). "Matches Python" should be at or near ${total} / ${total}; small gaps come from the browser and Python resizing images slightly differently.`;
+}
+$("selftest").addEventListener("click", () => { if (sessions.length && samples.length) selfTest(); });
+
 /* ---------- loading ---------- */
 async function modelBytes(path) { // .onnx, or base64 inside .json for hosts that don't serve .onnx
   const res = await fetch(path);

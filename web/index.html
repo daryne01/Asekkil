@@ -65,6 +65,15 @@
     </aside>
   </section>
 
+  <section class="band" aria-labelledby="checkTitle">
+    <h2 id="checkTitle">Check the readers yourself</h2>
+    <p class="sub">Runs every held-out sample through every model, here in your browser, using exactly the path a drawn letter takes.
+      It counts how many each model gets right, and whether its answers match the reference computed separately in Python.</p>
+    <button id="selftest" type="button">Run the check</button>
+    <div class="scroll"><table id="checkTable" hidden></table></div>
+    <p class="sub" id="checkNote"></p>
+  </section>
+
   <section class="band about" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">About this work</h2>
     <p>Asekkil (ⴰⵙⴽⴽⵉⵍ, "letter") builds on the MSc Data Science dissertation <em>Enhancing Handwritten Character
