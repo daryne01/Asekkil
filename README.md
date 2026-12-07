@@ -14,8 +14,8 @@ The question: **how much accuracy do you give up as the model gets smaller and f
 ## Quick start (Windows CMD)
 
 ```bat
-git clone https://github.com/daryne01/<this-repo>.git
-cd <this-repo>\web
+git clone https://github.com/daryne01/Asekkil.git
+cd Asekkil\web
 python -m http.server 8000
 ```
 
