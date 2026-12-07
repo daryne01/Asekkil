@@ -9,7 +9,7 @@ Scripts Using Deep Learning Techniques**). The original thesis code stays unchan
 
 The question: **how much accuracy do you give up as the model gets smaller and faster, and which letters fail first?**
 
-![Demo: a hand-drawn letter, then held-out samples of the most-confused pairs](docs/demo.gif)
+![Demo: a letter carved on the stone, then held-out samples of the most-confused pairs](docs/demo.gif)
 
 ## Quick start (Windows CMD)
 
@@ -24,20 +24,26 @@ On macOS/Linux, use the same commands with `/` instead of `\`.
 
 ## How to use the page
 
-1. **Write or pick a letter.** Draw on the pad with a mouse, finger or pen. Or tap **Try a sample** to load
-   real handwriting from the held-out test set. Start with the look-alike pairs.
-2. **Compare the models.** Each card shows that model's top three guesses and how long it took in your browser.
-   For samples, ✓ or ✗ shows whether its top guess was right.
-3. **Explore the trade-off.** Hover the chart points (or open **Table view**) for accuracy, size and speed.
-   Scroll to **The letters models confuse** for the pairs with the most errors and real examples of each.
+1. **Write on the stone.** Draw one Tifinagh letter on the slab with a mouse, finger or pen.
+   The five readers (MLP, LeNet-5, VGG-like CNN, small ResNet, Capsule Network) each give their best guess, how sure they are,
+   and their next two guesses, live in your browser.
+2. **Pick a letter from the frieze.** Each tile loads real handwriting from the held-out test set. Tiles with a red dot are
+   the letters the readers confuse most. For samples, each reader shows ✓ right or ✗ wrong.
+3. **See what a reader costs.** Hover the chart (or open **Table view**) for accuracy, size and speed per model.
+4. **See what fools them.** The look-alike pairs show the most common errors, with real examples of both letters.
+
+## Live page
+
+Once GitHub Pages is switched on, the page is at **https://daryne01.github.io/Asekkil/**.
+One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+After that, every push that changes `web/` redeploys it automatically (`.github/workflows/pages.yml`).
 
 ## What's in the page
 
-1. **Write a letter.** Draw a Tifinagh (or Latin Amazigh) character and watch five networks predict it live.
-   All models run in the browser through ONNX Runtime Web, with no server.
-2. **Accuracy against size.** Test accuracy (mean ± SD over several seeds) plotted against parameter
-   count, with model size and CPU latency per character.
-3. **Look-alike letters.** The class pairs the models confuse most, with real test examples.
+1. **The stone.** Strokes are rendered as engraved grooves; the models read a clean 28×28 copy (shown beside the slab).
+2. **Five readers.** Every model runs in the browser through ONNX Runtime Web, with no server.
+3. **What a reader costs.** Test accuracy (mean ± SD over seeds) against parameter count, with size and CPU time per letter.
+4. **The letters that fool every reader.** The most-confused pairs, with real test examples, and why they are hard.
 
 ## Results: Tifinagh (Berber-MNIST)
 
