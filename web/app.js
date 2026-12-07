@@ -158,9 +158,8 @@ function renderVerdict(out) {
 }
 
 function setTruth(c) {
-  truth = c; const t = $("truth"); t.replaceChildren();
+  truth = c;
   document.querySelectorAll("#frieze button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.c === c)));
-  if (c != null) t.append(document.createTextNode("Handwritten "), el("b", null, R.classes[c].glyph), document.createTextNode(" from the test set. The readers never saw it in training."));
 }
 
 /* Carve a held-out sample into the stone, left to right, reading as it appears. */
