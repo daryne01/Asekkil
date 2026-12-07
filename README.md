@@ -25,25 +25,15 @@ On macOS/Linux, use the same commands with `/` instead of `\`.
 ## How to use the page
 
 1. **Write on the stone.** Draw one Tifinagh letter on the slab with a mouse, finger or pen.
-   The five readers (MLP, LeNet-5, VGG-like CNN, small ResNet, Capsule Network) each give their best guess, how sure they are,
-   and their next two guesses, live in your browser.
-2. **Pick a letter from the frieze.** Each tile loads real handwriting from the held-out test set. Tiles with a red dot are
-   the letters the readers confuse most. For samples, each reader shows ✓ right or ✗ wrong.
-3. **See what a reader costs.** Hover the chart (or open **Table view**) for accuracy, size and speed per model.
-4. **See what fools them.** The look-alike pairs show the most common errors, with real examples of both letters.
+   The five readers (MLP, LeNet-5, VGG-like CNN, small ResNet, Capsule Network) each give their best guess,
+   how sure they are, and their next two guesses.
+2. **Or pick a letter.** Each tile loads real handwriting from the held-out test set, and each reader shows ✓ right or ✗ wrong.
 
 ## Live page
 
 Once GitHub Pages is switched on, the page is at **https://daryne01.github.io/Asekkil/**.
 One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 After that, every push that changes `web/` redeploys it automatically (`.github/workflows/pages.yml`).
-
-## What's in the page
-
-1. **The stone.** Strokes are rendered as engraved grooves; the models read a clean 28×28 copy (shown beside the slab).
-2. **Five readers.** Every model runs in the browser through ONNX Runtime Web, with no server.
-3. **What a reader costs.** Test accuracy (mean ± SD over seeds) against parameter count, with size and CPU time per letter.
-4. **The letters that fool every reader.** The most-confused pairs, with real test examples, and why they are hard.
 
 ## Results: Tifinagh (Berber-MNIST)
 
@@ -76,7 +66,7 @@ cannot see once each image is scaled to fill the frame.
 | Check | How | Result (Tifinagh) |
 |---|---|---|
 | Exported models = trained models | `scripts/verify.py` re-scores every ONNX file on the 3,849 test images and compares with the training log | All 5 identical |
-| Browser = Python | The page's **Check the readers** button runs 99 held-out samples through the browser and compares with a Python reference (`web/data/selftest_tifinagh.json`) | 99 / 99 for all 5 models |
+| Browser = Python | 99 held-out samples run through the page in a browser, compared with a Python reference (`docs/selftest_tifinagh.json`) | 99 / 99 for all 5 models |
 | Labels are the right letters | `docs/class_check_tifinagh.html`: each label next to 8 real samples, for a Tifinagh reader to confirm | All 33 rows match |
 
 ```bash

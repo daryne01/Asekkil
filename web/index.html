@@ -14,8 +14,7 @@
   <p class="mark" aria-hidden="true">ⴰⵙⴽⴽⵉⵍ</p>
   <h1>Write on the stone. Five machines will try to read it.</h1>
   <p class="lede">Tifinagh has been carved into rock across North Africa for over two thousand years.
-    Here, five neural networks trained on handwritten Amazigh letters read what you write, live in your browser.
-    Nothing leaves your device.</p>
+    Draw a letter on the stone, or pick one below, and five neural networks trained on handwritten Amazigh letters will read it.</p>
   <nav class="tabs" id="scriptTabs" aria-label="Script" hidden></nav>
 </header>
 
@@ -38,46 +37,14 @@
   </section>
 
   <section class="band frieze-band" aria-labelledby="friezeTitle">
-    <h2 id="friezeTitle">Or pick a letter from the frieze</h2>
-    <p class="sub">Each one loads real handwriting from the held-out test set, which the readers never saw in training.
-      Letters marked with a red dot are the ones they confuse most. Try ⵣ, then ⵥ.</p>
+    <h2 id="friezeTitle">Or pick a letter</h2>
     <div class="frieze" id="frieze" role="group" aria-label="Tifinagh letters"></div>
-  </section>
-
-  <section class="band" aria-labelledby="costTitle">
-    <h2 id="costTitle">What a reader costs</h2>
-    <p class="sub" id="costLede"></p>
-    <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Test accuracy against number of parameters"></svg>
-      <div class="tip" id="tip" hidden></div></div>
-    <details class="tbl"><summary>Table view</summary><div class="scroll"><table id="table"></table></div></details>
-  </section>
-
-  <section class="band" aria-labelledby="pairsTitle">
-    <h2 id="pairsTitle">The letters that fool every reader</h2>
-    <p class="sub">Test errors pooled across all five models. Each pair shows real samples of both letters.</p>
-    <div class="pairs" id="pairs"></div>
-    <aside class="why">
-      <h3>Why ⴰ and ⵔ are hard</h3>
-      <p>In standard Tifinagh, ⴰ is a small circle and ⵔ a large one. A reader that sees one letter at a time,
-        scaled to fill the frame, has no way to tell their size apart. ⵣ and ⵥ differ only by a small mark.
-        Both problems point to the next step: reading whole words, where size and context are visible.</p>
-    </aside>
-  </section>
-
-  <section class="band" aria-labelledby="checkTitle">
-    <h2 id="checkTitle">Check the readers yourself</h2>
-    <p class="sub">Runs every held-out sample through every model, here in your browser, using exactly the path a drawn letter takes.
-      It counts how many each model gets right, and whether its answers match the reference computed separately in Python.</p>
-    <button id="selftest" type="button">Run the check</button>
-    <div class="scroll"><table id="checkTable" hidden></table></div>
-    <p class="sub" id="checkNote"></p>
   </section>
 
   <section class="band about" aria-labelledby="aboutTitle">
     <h2 id="aboutTitle">About this work</h2>
     <p>Asekkil (ⴰⵙⴽⴽⵉⵍ, "letter") builds on the MSc Data Science dissertation <em>Enhancing Handwritten Character
       Recognition for Berber Scripts Using Deep Learning Techniques</em> (UWE Bristol) by Daryne Bouadi.</p>
-    <p class="method" id="method"></p>
     <p class="links"><a href="https://github.com/daryne01/Asekkil">Code and models</a>
       <a href="https://github.com/daryne01/OCR-using-Deep-Learning">Original thesis code</a></p>
     <p class="credit">Data: Berber-MNIST, Amazigh Language and Culture Research Centre, Bejaia, Algeria (derived from EMNIST).</p>

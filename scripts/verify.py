@@ -3,7 +3,7 @@
 1. Re-scores every exported ONNX model on the held-out test set and compares with results_<script>.json.
 2. Builds the browser self-test reference: each sample image is pushed through the same steps the page uses
    (drawn onto a 280x280 white canvas with a 34px margin, then normalised), and every model's top guess is saved.
-   The page's "Check the readers" button compares its own answers with these.
+   Compare these with the page's answers when changing the browser code (see docs/selftest_<script>.json).
 3. Writes a contact sheet (label glyph next to real samples) so a Tifinagh reader can confirm the class order by eye.
 
     python scripts/verify.py --csv path/to/Tifinagh-version.csv --script tifinagh
@@ -82,7 +82,8 @@ def main():
     for key in sessions:
         right = sum(r["expected"][key] == r["class"] for r in ref)
         print(f"   {key:14} {right}/{len(ref)} correct through the page's pipeline")
-    with open(os.path.join(a.web, "data", f"selftest_{a.script}.json"), "w", encoding="utf-8") as f:
+    os.makedirs("docs", exist_ok=True)
+    with open(os.path.join("docs", f"selftest_{a.script}.json"), "w", encoding="utf-8") as f:
         json.dump(ref, f)
 
     print("3. Contact sheet for checking the class order by eye")

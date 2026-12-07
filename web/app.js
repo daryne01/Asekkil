@@ -10,7 +10,6 @@ let R = null, sessions = [], samples = [], truth = null, busy = false, pending =
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
 const fmtSize = (kb) => (kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`);
-const fmtParams = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`);
 
 /* ---------- the stone ----------
    ink: hidden 280x280 canvas, black strokes on white. This is what the models read.
@@ -65,7 +64,7 @@ function renderSlab() {
   sctx.drawImage(tinted(cssVar("--groove"), 0.85), 0, 0, 560, 560); // the groove itself
 }
 function wipe() { ictx.fillStyle = "#fff"; ictx.fillRect(0, 0, 280, 280); renderSlab(); }
-const retheme = () => { texture = null; renderSlab(); renderChart(); };
+const retheme = () => { texture = null; renderSlab(); };
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
@@ -185,127 +184,13 @@ function showSample(c) {
 
 function renderFrieze() {
   const box = $("frieze"); box.replaceChildren();
-  const hot = new Set(R.lookalikes.slice(0, 4).flatMap((p) => [p.a, p.b]));
   R.classes.forEach((cl, c) => {
-    const b = el("button", hot.has(c) ? "hot" : null, cl.glyph); b.type = "button"; b.dataset.c = c;
-    b.setAttribute("aria-label", `Load a handwritten ${cl.glyph}${hot.has(c) ? ", often confused" : ""}`); b.setAttribute("aria-pressed", "false");
+    const b = el("button", null, cl.glyph); b.type = "button"; b.dataset.c = c;
+    b.setAttribute("aria-label", `Load a handwritten ${cl.glyph}`); b.setAttribute("aria-pressed", "false");
     b.disabled = !samples.length; b.addEventListener("click", () => { showSample(c); $("stage").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" }); });
     box.append(b);
   });
 }
-
-/* ---------- what a reader costs: accuracy vs parameters (log x), one series, labels on the marks ---------- */
-const chartSvg = $("chart");
-function renderChart() {
-  if (!R) return;
-  const ms = R.models.filter((d) => d.acc_mean != null), svg = chartSvg, W = svg.clientWidth, H = svg.clientHeight;
-  if (!W) return;
-  const narrow = W < 520, m = { l: 52, r: narrow ? 16 : 130, t: 24, b: 46 }, NS = "http://www.w3.org/2000/svg";
-  const mk = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
-  svg.replaceChildren(); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const lo = Math.floor(Math.min(...ms.map((d) => Math.log10(d.params)))), hi = Math.ceil(Math.max(...ms.map((d) => Math.log10(d.params))));
-  const lowest = Math.min(...ms.map((d) => d.acc_mean - d.acc_std));
-  const step = [0.01, 0.02, 0.05, 0.1].find((s) => (1 - lowest) / s <= 6) || 0.2;
-  const ymin = Math.floor((lowest - step / 2) / step) * step;
-  const X = (p) => m.l + (Math.log10(p) - lo) / (hi - lo || 1) * (W - m.l - m.r), Y = (a) => H - m.b - (a - ymin) / (1 - ymin) * (H - m.t - m.b);
-  for (let a = ymin; a <= 1 + 1e-9; a += step) {
-    svg.append(mk("line", { class: "gl", x1: m.l, x2: W - m.r, y1: Y(a), y2: Y(a) }), mk("text", { class: "ax", x: m.l - 8, y: Y(a) + 4, "text-anchor": "end" }, `${Math.round(a * 100)}%`));
-  }
-  for (let e = lo; e <= hi; e++) svg.append(mk("text", { class: "ax", x: X(10 ** e), y: H - m.b + 20, "text-anchor": "middle" }, fmtParams(10 ** e)));
-  svg.append(mk("text", { class: "ax", x: (m.l + W - m.r) / 2, y: H - 10, "text-anchor": "middle" }, "Parameters (log scale)"));
-  const labelY = new Map();
-  [...ms].sort((a, b) => Y(a.acc_mean) - Y(b.acc_mean)).forEach((d, i, arr) => {
-    let y = Y(d.acc_mean) + 4; const prev = arr[i - 1];
-    if (prev && Math.abs(X(prev.params) - X(d.params)) < 140 && y - labelY.get(prev) < 16) y = labelY.get(prev) + 16;
-    labelY.set(d, y);
-  });
-  const tip = $("tip");
-  for (const d of ms) {
-    const cx = X(d.params), cy = Y(d.acc_mean);
-    if (d.acc_std > 0) svg.append(mk("line", { class: "err", x1: cx, x2: cx, y1: Y(Math.min(1, d.acc_mean + d.acc_std)), y2: Y(d.acc_mean - d.acc_std) }));
-    const hit = mk("circle", { class: "hit", cx, cy, r: 18, tabindex: 0, "aria-label": `${d.name}: ${pct(d.acc_mean)}` });
-    const show = () => {
-      tip.replaceChildren(el("strong", null, pct(d.acc_mean)), el("span", "s", ` ± ${pct(d.acc_std)}`), el("br"), el("span", null, d.name), el("br"),
-        el("span", "s", `${d.params.toLocaleString()} parameters · ${fmtSize(d.onnx_kb)} · ${d.cpu_ms} ms per letter`));
-      tip.hidden = false; tip.style.left = `${Math.max(8, Math.min(cx + 16, W - 250))}px`; tip.style.top = `${Math.max(8, cy - 70)}px`;
-    };
-    hit.addEventListener("pointerenter", show); hit.addEventListener("focus", show);
-    ["pointerleave", "blur"].forEach((t) => hit.addEventListener(t, () => { tip.hidden = true; }));
-    svg.append(hit, mk("circle", { class: "dot", cx, cy, r: 7 }));
-    if (!narrow) {
-      const left = ms.some((o) => o !== d && X(o.params) > cx && X(o.params) - cx < 120);
-      svg.append(mk("text", { class: "lbl", y: labelY.get(d), ...(left ? { x: cx - 14, "text-anchor": "end" } : { x: cx + 14 }) }, d.name));
-    }
-  }
-}
-new ResizeObserver(renderChart).observe(chartSvg);
-
-function renderCostText() {
-  const ms = R.models.filter((d) => d.acc_mean != null), best = [...ms].sort((a, b) => b.acc_mean - a.acc_mean)[0];
-  const small = [...ms].sort((a, b) => a.params - b.params).find((d) => best.acc_mean - d.acc_mean < 0.02);
-  $("costLede").textContent = small && small !== best
-    ? `${small.name} gets ${pct(small.acc_mean)} with ${fmtParams(small.params)} parameters, ${(best.params / small.params).toFixed(0)}× fewer than ${best.name} (${pct(best.acc_mean)}). Mean over training seeds, on the same ${R.split.test.toLocaleString()} held-out test images. Hover a point for size and speed.`
-    : `Mean test accuracy over training seeds, on the same ${R.split.test.toLocaleString()} held-out test images.`;
-  const t = $("table"); t.replaceChildren();
-  const hr = el("tr"); ["Model", "Test accuracy", "± SD", "Seeds × epochs", "Parameters", "Size", "CPU ms/letter"].forEach((h) => hr.append(el("th", null, h))); t.append(hr);
-  for (const d of R.models) {
-    const tr = el("tr"), ok = d.acc_mean != null;
-    [d.name, ok ? pct(d.acc_mean) : "failed", ok ? pct(d.acc_std) : "", `${d.seeds ?? R.seeds} × ${d.epochs ?? R.epochs}`, ok ? d.params.toLocaleString() : "", ok ? fmtSize(d.onnx_kb) : "", ok ? d.cpu_ms : ""].forEach((v) => tr.append(el("td", null, String(v))));
-    t.append(tr);
-  }
-}
-
-function renderPairs() {
-  const box = $("pairs"); box.replaceChildren();
-  for (const p of R.lookalikes.slice(0, 6)) {
-    const card = el("div", "pair"), head = el("div", "head");
-    head.append(el("span", null, R.classes[p.a].glyph), el("span", "vs", "vs"), el("span", null, R.classes[p.b].glyph), el("span", "n", `${p.errors} errors`));
-    card.append(head);
-    [[p.a, p.examples_a], [p.b, p.examples_b]].forEach(([c, ex]) => {
-      const row = el("div", "row"); row.append(el("span", null, R.classes[c].glyph));
-      ex.forEach((src) => { const im = el("img"); im.src = src; im.alt = `handwritten ${R.classes[c].glyph}`; row.append(im); });
-      card.append(row);
-    });
-    box.append(card);
-  }
-}
-
-/* ---------- self-test: every held-out sample through the page's own drawing path ---------- */
-function loadImage(src) { return new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }); }
-async function selfTest() {
-  const btn = $("selftest"), note = $("checkNote"), table = $("checkTable");
-  let ref = [];
-  try { ref = await (await fetch(`data/selftest_${R.script}.json`)).json(); } catch { /* reference optional */ }
-  btn.disabled = true; setTruth(null);
-  const models = sessions.map((s) => s.model), tally = models.map(() => ({ right: 0, agree: 0 }));
-  let n = 0, total = samples.reduce((a, s) => a + s.images.length, 0);
-  for (const s of samples) {
-    for (let k = 0; k < s.images.length; k++) {
-      const img = await loadImage(s.images[k]);
-      ictx.fillStyle = "#fff"; ictx.fillRect(0, 0, 280, 280); ictx.imageSmoothingEnabled = true;
-      ictx.drawImage(img, 34, 34, 212, 212);
-      const x = toInput(), t = new ort.Tensor("float32", x, [1, 1, 28, 28]);
-      const r = ref.find((e) => e.class === s.class && e.image === k);
-      for (let j = 0; j < sessions.length; j++) {
-        const sc = Array.from((await sessions[j].session.run({ x: t })).scores.data), top = sc.indexOf(Math.max(...sc));
-        if (top === s.class) tally[j].right++;
-        if (r && r.expected[models[j].key] === top) tally[j].agree++;
-      }
-      n++; if (n % 9 === 0) { btn.textContent = `Checking… ${n} / ${total}`; await new Promise(requestAnimationFrame); }
-    }
-  }
-  renderSlab();
-  table.replaceChildren();
-  const hr = el("tr"); ["Model", "Right here", "Matches Python", "Test-set accuracy"].forEach((h) => hr.append(el("th", null, h))); table.append(hr);
-  models.forEach((m, j) => {
-    const tr = el("tr");
-    [m.name, `${tally[j].right} / ${total}`, ref.length ? `${tally[j].agree} / ${total}` : "no reference", pct(m.acc_mean)].forEach((v) => tr.append(el("td", null, v)));
-    table.append(tr);
-  });
-  table.hidden = false; btn.disabled = false; btn.textContent = "Run again";
-  note.textContent = `${total} samples is a small set, so "Right here" can sit a few points either side of the test-set accuracy (${R.split.test.toLocaleString()} images). "Matches Python" should be at or near ${total} / ${total}; small gaps come from the browser and Python resizing images slightly differently.`;
-}
-$("selftest").addEventListener("click", () => { if (sessions.length && samples.length) selfTest(); });
 
 /* ---------- loading ---------- */
 async function modelBytes(path) { // .onnx, or base64 inside .json for hosts that don't serve .onnx
@@ -320,8 +205,7 @@ async function load(script) {
   R = await (await fetch(`data/results_${script}.json`)).json();
   try { samples = await (await fetch(`data/samples_${script}.json`)).json(); } catch { samples = []; }
   sessions = []; wipe(); setTruth(null);
-  renderReaders(null); renderFrieze(); renderCostText(); renderChart(); renderPairs();
-  $("method").textContent = `Method: ${R.n_images.toLocaleString()} images after removing ${R.n_duplicates ?? 0} exact duplicates and ${R.n_skipped} near-blank images; stratified ${R.split.train.toLocaleString()} / ${R.split.val.toLocaleString()} / ${R.split.test.toLocaleString()} train / validation / test split; each model trained over several random seeds and scored on the same test set.`;
+  renderReaders(null); renderFrieze();
   $("verdict").textContent = "Waking the readers…";
   for (const m of R.models.filter((d) => d.onnx)) sessions.push({ model: m, session: await ort.InferenceSession.create(await modelBytes(m.onnx), { executionProviders: ["wasm"] }) });
   renderVerdict(null);
